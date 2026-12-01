@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systems of Equations Battleship</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#202938;background:#f4f6fa}
+*{box-sizing:border-box}body{margin:0;padding:24px 14px}
+main{max-width:850px;margin:auto;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:clamp(24px,5vw,34px)}h2{font-size:19px;margin:0}
+.sub{color:#5b6472;margin:5px 0 0}.panel{background:white;border:1px solid #dce1e9;border-radius:14px;padding:17px;box-shadow:0 2px 8px #1720330a}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{text-align:center}.stat strong{display:block;font-size:27px}.stat span{font-size:12px;color:#687386}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pill{background:#e9eef8;color:#344b72;border-radius:30px;padding:8px 13px;font-size:13px;font-weight:bold}
+.equations{display:flex;justify-content:center;gap:35px;flex-wrap:wrap;padding:14px 0}
+.eq{text-align:center;font-size:24px;font-weight:bold}.eq small{display:block;font-size:12px;color:#6b7280;font-weight:normal;margin-bottom:5px}
+canvas{display:block;width:100%;max-width:440px;aspect-ratio:1;margin:0 auto;border:1px solid #e0e4eb;border-radius:8px;touch-action:none}
+button,input{font:inherit}button{border:1px solid #cbd2de;border-radius:9px;padding:10px 14px;background:#fff;cursor:pointer}
+button:hover{background:#f0f3f9}button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:#315fbd;color:white;border-color:#315fbd;font-weight:bold}.primary:hover{background:#264f9f}
+.controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-top:12px}
+label{font-size:13px;font-weight:bold}input{display:block;width:85px;margin-top:5px;padding:10px;border:1px solid #cbd2de;border-radius:8px}
+.feedback{background:#f1f4f9;border-radius:9px;padding:12px;margin-top:13px;min-height:44px;line-height:1.45}
+.muted{color:#687386;font-size:13px}.boardwrap{max-width:440px;margin:auto;width:100%}
+.board{display:grid;grid-template-columns:25px repeat(8,minmax(0,1fr));gap:4px}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid #d6dce6;border-radius:4px;font-size:clamp(12px,3vw,18px);font-weight:bold;background:#fff}
+.cell.hit{background:#d96856;color:white;border-color:#d96856}.cell.miss{background:#e9edf3;color:#657080}
+.axis{text-align:center;color:#687386;font-size:12px;display:flex;align-items:center;justify-content:center}
+.hidden{display:none!important}
+footer{font-size:12px;color:#687386;line-height:1.5}
+@media(max-width:480px){body{padding:15px 9px}.panel{padding:13px}.equations{gap:18px}.eq{font-size:20px}}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <div><h1>⚓ Systems of Equations Battleship</h1><p class="sub">Graph the lines, find their intersection, and fire!</p></div>
+    <span class="pill" id="roundLabel">Round 1 of 5</span>
+  </header>
+  <section class="stats">
+    <div class="panel stat"><strong id="hits">0</strong><span>HITS</span></div>
+    <div class="panel stat"><strong id="misses">0</strong><span>MISSES</span></div>
+    <div class="panel stat"><strong id="ships">3</strong><span>SHIPS REMAINING</span></div>
+  </section>
+  <section class="panel">
+    <h2>1. Solve the system</h2>
+    <p class="muted">Graph both equations on the coordinate plane. The intersection is the solution that satisfies both equations.</p>
+    <div class="equations">
+      <div class="eq"><small>Equation 1</small><span id="eq1">y = x + 1</span></div>
+      <div class="eq"><small>Equation 2</small><span id="eq2">y = −x + 5</span></div>
+    </div>
+    <strong>Graphing workspace</strong>
+    <canvas id="graph" width="440" height="440" aria-label="Coordinate grid from zero to eight. Draw the two lines here."></canvas>
+    <div class="top" style="margin-top:10px"><span class="muted">Draw both lines with your mouse, trackpad, or finger.</span><button id="clearGraph">Clear graph</button></div>
+    <hr style="border:0;border-top:1px solid #e5e8ee;margin:17px 0">
+    <h2>2. Enter the intersection point</h2>
+    <div class="controls">
+      <label>x-coordinate<input id="xval" type="number" step="1" placeholder="x"></label>
+      <label>y-coordinate<input id="yval" type="number" step="1" placeholder="y"></label>
+      <button class="primary" id="fire">Check &amp; fire!</button>
+    </div>
+    <div class="feedback" id="feedback" role="status" aria-live="polite">Graph the equations, then enter your ordered pair.</div>
+  </section>
+  <section class="panel">
+    <div class="top"><div><h2>3. Your Battleship board</h2><p class="muted">Use the intersection you found to choose your target.</p></div><span class="muted">✕ Hit &nbsp; ○ Miss</span></div>
+    <div class="boardwrap"><div class="board" id="board" aria-label="Battleship coordinate board"></div></div>
+    <p class="muted" style="text-align:center">Three hidden ships are waiting to be found!</p>
+  </section>
+  <section class="panel hidden" id="finish">
+    <h2>Mission complete!</h2><p id="finalScore"></p><button class="primary" id="restart">Play again</button>
+  </section>
+  <footer>Teacher note: Students may draw on this graphing workspace or use paper. They must correctly identify the intersection before firing, reinforcing that a solution satisfies both equations.</footer>
+</main>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const puzzles=[
+  {a:'y = x + 1',b:'y = −x + 5',x:2,y:3},
+  {a:'y = 2x − 1',b:'y = −x + 8',x:3,y:5},
+  {a:'y = ½x + 2',b:'y = −x + 8',x:4,y:4},
+  {a:'y = −x + 8',b:'y = x − 4',x:6,y:2},
+  {a:'y = 2x − 11',b:'y = −x + 10',x:7,y:3}
+ ];
+ // Fixed hidden ship coordinates on the 1–8 board.
+ const shipCells=new Set(['2,3','4,4','6,2']);
+ let round=0,hits=0,misses=0,shots=new Map(),finished=false;
+ const canvas=$('graph'),ctx=canvas.getContext('2d');
+ let drawing=false,last=null;
+ function drawGrid(){
+   const p=36,step=46;
+   ctx.clearRect(0,0,440,440);ctx.fillStyle='#fff';ctx.fillRect(0,0,440,440);
+   ctx.strokeStyle='#d9dee7';ctx.lineWidth=1;
+   for(let i=0;i<=8;i++){let q=p+i*step;ctx.beginPath();ctx.moveTo(q,p);ctx.lineTo(q,p+8*step);ctx.stroke();ctx.beginPath();ctx.moveTo(p,q);ctx.lineTo(p+8*step,q);ctx.stroke()}
+   ctx.strokeStyle='#394354';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p,p);ctx.lineTo(p,p+8*step);ctx.moveTo(p,p+8*step);ctx.lineTo(p+8*step,p+8*step);ctx.stroke();
+   ctx.fillStyle='#394354';ctx.font='12px Arial';ctx.textAlign='center';
+   for(let i=0;i<=8;i++){ctx.fillText(i,p+i*step,p+8*step+19);ctx.fillText(8-i,p-15,p+i*step+4)}
+   ctx.fillText('x',p+8*step+13,p+8*step+4);ctx.fillText('y',p-4,p-15);
+ }
+ function coords(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*440/r.width,y:(e.clientY-r.top)*440/r.height}}
+ canvas.addEventListener('pointerdown',e=>{if(finished)return;drawing=true;last=coords(e);canvas.setPointerCapture(e.pointerId)});
+ canvas.addEventListener('pointermove',e=>{if(!drawing)return;let q=coords(e);ctx.beginPath();ctx.moveTo(last.x,last.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle='#2679c5';ctx.lineWidth=3;ctx.lineCap='round';ctx.stroke();last=q});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>canvas.addEventListener(ev,()=>{drawing=false;last=null}));
+ $('clearGraph').addEventListener('click',drawGrid);
+ function renderBoard(){
+   const board=$('board');board.innerHTML='';
+   board.append(Object.assign(document.createElement('div'),{className:'axis'}));
+   for(let x=1;x<=8;x++){let d=document.createElement('div');d.className='axis';d.textContent=x;board.append(d)}
+   for(let y=8;y>=1;y--){
+     let label=document.createElement('div');label.className='axis';label.textContent=y;board.append(label);
+     for(let x=1;x<=8;x++){let key=x+','+y,shot=shots.get(key),cell=document.createElement('div');cell.className='cell '+(shot==='hit'?'hit':shot==='miss'?'miss':'');cell.textContent=shot==='hit'?'✕':shot==='miss'?'○':'';cell.title=`(${x}, ${y})`;board.append(cell)}
+   }
+ }
+ function stats(){$('hits').textContent=hits;$('misses').textContent=misses;$('ships').textContent=3-hits;renderBoard()}
+ function loadRound(){
+   const p=puzzles[round];$('roundLabel').textContent=`Round ${round+1} of 5`;$('eq1').textContent=p.a;$('eq2').textContent=p.b;
+   $('xval').value='';$('yval').value='';$('feedback').textContent='Graph both lines. Where do they intersect? Enter that ordered pair to fire.';$('fire').disabled=false;drawGrid();
+ }
+ $('fire').addEventListener('click',()=>{
+   if(finished)return;
+   const xs=$('xval').value,ys=$('yval').value,x=Number(xs),y=Number(ys),p=puzzles[round];
+   if(xs===''||ys===''||!Number.isInteger(x)||!Number.isInteger(y)){$('feedback').textContent='Enter whole-number x and y coordinates before firing.';return}
+   if(x!==p.x||y!==p.y){$('feedback').textContent='Not quite! That point is not the intersection of both lines. Recheck your graph and try again.';$('feedback').style.color='#a45b00';return}
+   const key=x+','+y;
+   if(shipCells.has(key)){hits++;shots.set(key,'hit');$('feedback').textContent=`HIT! You found a hidden ship at (${x}, ${y}). Great graphing!`;$('feedback').style.color='#18794e'}
+   else{misses++;shots.set(key,'miss');$('feedback').textContent=`Splash! No ship at (${x}, ${y}). Your intersection is correct, but the target was elsewhere.`;$('feedback').style.color='#a45b00'}
+   stats();round++;$('fire').disabled=true;
+   if(round===5){finished=true;$('finish').classList.remove('hidden');$('finalScore').textContent=`You found ${hits} of 3 ships and made ${misses} misses. You completed all five systems!`}
+   else{const btn=document.createElement('button');btn.className='primary';btn.textContent='Next system →';btn.style.marginTop='10px';btn.onclick=()=>{btn.remove();$('feedback').style.color='';loadRound()};$('feedback').append(document.createElement('br'),btn)}
+ });
+ $('restart').addEventListener('click',()=>{round=0;hits=0;misses=0;shots=new Map();finished=false;$('finish').classList.add('hidden');$('feedback').style.color='';stats();loadRound()});
+ stats();loadRound();
+})();
+</script>
+</body>
+</html>
